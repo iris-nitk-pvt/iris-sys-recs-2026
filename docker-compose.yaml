@@ -12,7 +12,7 @@ services:
     ports:
       - "3306:3306"
     volumes:
-      - mysql_data:/var/lib/mysql
+    - db-data:/var/lib/mysql
     networks:
       - mysql-network
 
@@ -88,9 +88,14 @@ services:
     - rails-3
     networks:
     - mysql-network
+    volumes:
+    - nginx-config:/etc/nginx/conf.d/limit.conf
+    - nginx-config:/etc/nginx/conf.d/defaul.conf
 
 volumes:
-  mysql_data:
+  db-data:
+  nginx-config:
+
 
 networks:
   mysql-network:
