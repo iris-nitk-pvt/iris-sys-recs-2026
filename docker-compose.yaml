@@ -44,6 +44,9 @@ services:
       bin/rails db:migrate &&
       bundle exec rails server -b 0.0.0.0
       "
+    volumes:
+    - nfs-data:/app/storage
+
     networks:
     - mysql-network
     - nginx-network
@@ -67,6 +70,9 @@ services:
       bash -c "
       bundle exec rails server -b 0.0.0.0
       "
+    volumes:
+    - nfs-data:/app/storage
+
     networks:
     - mysql-network
     - nginx-network
@@ -91,6 +97,9 @@ services:
       bash -c "
       bundle exec rails server -b 0.0.0.0
       "
+    volumes:
+    - nfs-data:/app/storage
+
     networks:
     - mysql-network
     - nginx-network
@@ -238,10 +247,12 @@ services:
 
 
 
+
 volumes:
   db-data:
   nginx-config:
   grafana-storage:
+  nfs-data:
 
 
 networks:
