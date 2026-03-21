@@ -109,8 +109,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile_nginx
-    
-    
+  
+
     ports:
     - "80:80"
     depends_on:
@@ -228,6 +228,7 @@ services:
       - /var/lib/docker/:/var/lib/docker:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
+      -mysql-network
       - metrics-network
       - monitoring-network
 
