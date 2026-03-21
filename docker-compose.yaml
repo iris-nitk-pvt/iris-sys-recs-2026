@@ -1,0 +1,273 @@
+
+services:
+
+# -----------------------------APPLICATION-----------------------------
+  mysql:
+    image: mysql:8.0
+    
+    restart: always
+
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: iris_systems_rec_task_development
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    expose:
+      - "3306"
+    volumes:
+    - db-data:/var/lib/mysql
+    networks:
+      - mysql-network
+
+  rails:
+    build:
+      context: .
+      dockerfile: Dockerfile
+   
+    cap_drop:
+      - ALL
+    
+    
+    image: iris-sys-recs-2026-rails:latest
+    depends_on:
+      - mysql
+    expose:
+      - "8080"
+    environment:
+      PORT: 8080
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      DATABASE_HOST: mysql
+      PROMETHEUS_EXPORTER_HOST: exporter-1
+    command: >
+      bash -c "
+      until mysqladmin ping -h mysql --silent; do sleep 0.5; done &&
+      bin/rails db:migrate &&
+      bundle exec rails server -b 0.0.0.0
+      "
+    volumes:
+    - nfs-data:/app/storage
+
+    networks:
+    - mysql-network
+    - nginx-network
+
+  rails-2:
+    image: iris-sys-recs-2026-rails:latest
+   
+    cap_drop:
+      - ALL
+    depends_on:
+      - mysql
+    expose:
+      - "8080"
+    environment:
+      PORT: 8080
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      DATABASE_HOST: mysql
+      PROMETHEUS_EXPORTER_HOST: exporter-2
+    command: >
+      bash -c "
+      bundle exec rails server -b 0.0.0.0
+      "
+    volumes:
+    - nfs-data:/app/storage
+
+    networks:
+    - mysql-network
+    - nginx-network
+  
+  rails-3:
+    image: iris-sys-recs-2026-rails:latest
+    cap_drop:
+      - ALL
+
+
+    depends_on:
+      - mysql
+    expose:
+      - "8080"
+    environment:
+      PORT: 8080
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      DATABASE_HOST: mysql
+      PROMETHEUS_EXPORTER_HOST: exporter-3
+    command: >
+      bash -c "
+      bundle exec rails server -b 0.0.0.0
+      "
+    volumes:
+    - nfs-data:/app/storage
+
+    networks:
+    - mysql-network
+    - nginx-network
+  
+  nginx:
+    
+    build:
+      context: .
+      dockerfile: Dockerfile_nginx
+  
+
+    ports:
+    - "80:80"
+    depends_on:
+    - rails
+    - rails-2
+    - rails-3
+    networks:
+    - nginx-network
+    volumes:
+    - ./nginx:/etc/nginx/conf.d
+
+
+# ------------------------------EXPORTERS-------------------------------
+
+  exporter-1:
+    build:
+      context: .
+      dockerfile: Dockerfile_exporter
+    read_only: true
+    cap_drop:
+      - ALL
+    
+    
+    depends_on:
+    - rails
+    networks:
+    - mysql-network
+    - metrics-network
+
+  exporter-2:
+    build:
+      context: .
+      dockerfile: Dockerfile_exporter
+    read_only: true
+    cap_drop:
+      - ALL
+    
+    
+    depends_on:
+    - rails-2
+    networks:
+    - mysql-network
+    - metrics-network
+  
+  exporter-3:
+    build:
+      context: .
+      dockerfile: Dockerfile_exporter
+    read_only: true
+    cap_drop:
+      - ALL
+    
+    
+    depends_on:
+    - rails-3
+    networks:
+    - mysql-network
+    - metrics-network
+
+  mysqld-exporter:
+    image: prom/mysqld-exporter
+    cap_drop:
+      - ALL
+    command:
+    - "--config.my-cnf=/etc/.my.cnf"
+    read_only: true
+    volumes:
+    - ./my.cnf:/etc/.my.cnf:ro
+    networks:
+    - mysql-network
+    - metrics-network
+
+# ------------------------------MONITORING------------------------------
+
+
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    volumes:
+    - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    read_only: true
+    cap_drop:
+      - ALL
+
+    ports:
+      - "9090:9090"
+    networks:
+      - metrics-network
+      - monitoring-network
+
+  node-exporter:
+    image: prom/node-exporter
+    container_name: node-exporter
+    cap_drop:
+      - ALL
+    ports:
+      - "9100:9100"
+    networks:
+      - metrics-network
+      - monitoring-network
+    read_only: true
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    read_only: true
+    cap_drop:
+      - ALL
+    ports:
+      - "8081:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      -mysql-network
+      - metrics-network
+      - monitoring-network
+
+  grafana:
+    image: grafana/grafana
+    read_only: true
+    cap_drop:
+      - ALL
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    volumes:
+    - grafana-storage:/var/lib/grafana
+    - ./grafana/provisioning:/etc/grafana/provisioning
+    - ./grafana/dashboards:/var/lib/grafana/dashboards
+    networks:
+      - monitoring-network
+
+
+
+
+volumes:
+  db-data:
+  nginx-config:
+  grafana-storage:
+  nfs-data:
+
+
+networks:
+  mysql-network:
+    driver: bridge
+  monitoring-network:
+    driver: bridge
+  application-network:
+    driver: bridge
+  metrics-network:
+    driver: bridge
+  nginx-network:
+    driver: bridge
+  
+  
+
