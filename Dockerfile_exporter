@@ -1,0 +1,5 @@
+FROM ruby:3.4.1
+
+RUN gem install prometheus_exporter
+
+CMD ["prometheus_exporter"]
