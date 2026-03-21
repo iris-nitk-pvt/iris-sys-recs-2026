@@ -1,16 +1,23 @@
-global:
-  scrape_interval: 5s
-
 scrape_configs:
 
-  - job_name: 'prometheus'
+  - job_name: 'rails'
     static_configs:
-      - targets: ['prometheus:9090']
+      - targets:
+          - exporter-1:9394
+          - exporter-2:9394
+          - exporter-3:9394
 
-  - job_name: 'node'
+  - job_name: 'mysql'
     static_configs:
-      - targets: ['node-exporter:9100']
+      - targets:
+          - mysqld-exporter:9104
+
+  - job_name: 'nginx'
+    static_configs:
+      - targets:
+          - nginx-exporter:9113
 
   - job_name: 'cadvisor'
     static_configs:
-      - targets: ['cadvisor:8080']
+      - targets:
+          - cadvisor:8080
